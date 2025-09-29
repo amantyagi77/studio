@@ -33,7 +33,6 @@ const initialTasks: Task[] = [
       priority: TaskPriority.High,
       status: TaskStatus.ToDo,
       subtasks: [],
-      userId: "local-user",
     },
     {
         id: "task-2",
@@ -45,7 +44,6 @@ const initialTasks: Task[] = [
             { id: "sub-1", title: "Outline the plot", completed: true },
             { id: "sub-2", title: "Develop main characters", completed: false },
         ],
-        userId: "local-user",
     },
     {
         id: "task-3",
@@ -54,7 +52,6 @@ const initialTasks: Task[] = [
         priority: TaskPriority.High,
         status: TaskStatus.InProgress,
         subtasks: [],
-        userId: "local-user",
     },
      {
         id: "task-4",
@@ -66,13 +63,12 @@ const initialTasks: Task[] = [
              { id: "sub-3", title: "Milk", completed: true },
              { id: "sub-4", title: "Bread", completed: true },
         ],
-        userId: "local-user",
     },
 ];
 
 export default function TaskManager() {
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [loading, setLoading] = useState(false);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [loading, setLoading] = useState(true);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDeadline, setNewTaskDeadline] = useState<Date | undefined>(
     new Date()
@@ -80,7 +76,13 @@ export default function TaskManager() {
   const [loadingSubtasks, setLoadingSubtasks] = useState<{ [key: string]: boolean }>({});
   const { toast } = useToast();
 
-  const handleAddTask = async () => {
+  useEffect(() => {
+    // Simulate loading tasks from a local source or an API in a real app
+    setTasks(initialTasks);
+    setLoading(false);
+  }, []);
+
+  const handleAddTask = () => {
     if (!newTaskTitle.trim() || !newTaskDeadline) return;
 
     const newTask: Task = {
@@ -90,7 +92,6 @@ export default function TaskManager() {
       priority: TaskPriority.Medium,
       status: TaskStatus.ToDo,
       subtasks: [],
-      userId: "local-user", // No real user, just a placeholder
     };
 
     setTasks([newTask, ...tasks]);
@@ -98,11 +99,11 @@ export default function TaskManager() {
     setNewTaskDeadline(new Date());
   };
 
-  const updateTask = async (updatedTask: Task) => {
+  const updateTask = (updatedTask: Task) => {
     setTasks(tasks.map((task) => (task.id === updatedTask.id ? updatedTask : task)));
   };
 
-  const deleteTask = async (taskId: string) => {
+  const deleteTask = (taskId: string) => {
     setTasks(tasks.filter((task) => task.id !== taskId));
   };
 
@@ -120,7 +121,7 @@ export default function TaskManager() {
         completed: false,
       }));
 
-      await updateTask({ ...task, subtasks: [...task.subtasks, ...newSubtasks] });
+      updateTask({ ...task, subtasks: [...task.subtasks, ...newSubtasks] });
     } catch (error) {
       console.error("Failed to generate subtasks:", error);
       toast({
