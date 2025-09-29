@@ -18,8 +18,6 @@ import { TaskCard } from "./task-card";
 import { generateSubtasks } from "@/ai/flows/smart-subtask-generation";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { useAuth } from "../auth-provider";
-import { addTask, getTasks, updateTask as updateTaskInDb, deleteTask as deleteTaskInDb } from "@/lib/firebase/firestore";
 
 const columns: { title: TaskStatus; id: TaskStatus }[] = [
   { title: TaskStatus.ToDo, id: TaskStatus.ToDo },
@@ -27,10 +25,54 @@ const columns: { title: TaskStatus; id: TaskStatus }[] = [
   { title: TaskStatus.Done, id: TaskStatus.Done },
 ];
 
+const initialTasks: Task[] = [
+    {
+      id: "task-1",
+      title: "Plan a trip to Japan",
+      deadline: new Date(new Date().setDate(new Date().getDate() + 30)),
+      priority: TaskPriority.High,
+      status: TaskStatus.ToDo,
+      subtasks: [],
+      userId: "local-user",
+    },
+    {
+        id: "task-2",
+        title: "Write a novel",
+        deadline: new Date(new Date().setDate(new Date().getDate() + 365)),
+        priority: TaskPriority.Medium,
+        status: TaskStatus.ToDo,
+        subtasks: [
+            { id: "sub-1", title: "Outline the plot", completed: true },
+            { id: "sub-2", title: "Develop main characters", completed: false },
+        ],
+        userId: "local-user",
+    },
+    {
+        id: "task-3",
+        title: "Complete the weekly report",
+        deadline: new Date(new Date().setDate(new Date().getDate() + 2)),
+        priority: TaskPriority.High,
+        status: TaskStatus.InProgress,
+        subtasks: [],
+        userId: "local-user",
+    },
+     {
+        id: "task-4",
+        title: "Grocery shopping",
+        deadline: new Date(new Date().setDate(new Date().getDate() + 1)),
+        priority: TaskPriority.Low,
+        status: TaskStatus.Done,
+        subtasks: [
+             { id: "sub-3", title: "Milk", completed: true },
+             { id: "sub-4", title: "Bread", completed: true },
+        ],
+        userId: "local-user",
+    },
+];
+
 export default function TaskManager() {
-  const { user } = useAuth();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [loading, setLoading] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDeadline, setNewTaskDeadline] = useState<Date | undefined>(
     new Date()
@@ -38,88 +80,30 @@ export default function TaskManager() {
   const [loadingSubtasks, setLoadingSubtasks] = useState<{ [key: string]: boolean }>({});
   const { toast } = useToast();
 
-  useEffect(() => {
-    if (user) {
-      setLoading(true);
-      getTasks(user.uid)
-        .then((userTasks) => {
-          setTasks(userTasks);
-          setLoading(false);
-        })
-        .catch(error => {
-          console.error("Error fetching tasks:", error);
-          toast({
-            variant: "destructive",
-            title: "Error",
-            description: "Could not fetch tasks.",
-          });
-          setLoading(false);
-        });
-    } else {
-      setTasks([]);
-      setLoading(false);
-    }
-  }, [user, toast]);
-
   const handleAddTask = async () => {
-    if (!newTaskTitle.trim() || !newTaskDeadline || !user) return;
+    if (!newTaskTitle.trim() || !newTaskDeadline) return;
 
-    const newTaskData: Omit<Task, 'id'> = {
+    const newTask: Task = {
+      id: `task-${Date.now()}`,
       title: newTaskTitle,
       deadline: newTaskDeadline,
       priority: TaskPriority.Medium,
       status: TaskStatus.ToDo,
       subtasks: [],
-      userId: user.uid,
+      userId: "local-user", // No real user, just a placeholder
     };
 
-    try {
-      const newTaskId = await addTask(newTaskData);
-      const newTaskWithId: Task = { ...newTaskData, id: newTaskId };
-      setTasks([newTaskWithId, ...tasks]);
-      setNewTaskTitle("");
-      setNewTaskDeadline(new Date());
-    } catch(error) {
-       console.error("Failed to add task:", error);
-       toast({
-         variant: "destructive",
-         title: "Database Error",
-         description: "Could not save the task. Please try again.",
-       });
-    }
+    setTasks([newTask, ...tasks]);
+    setNewTaskTitle("");
+    setNewTaskDeadline(new Date());
   };
 
   const updateTask = async (updatedTask: Task) => {
     setTasks(tasks.map((task) => (task.id === updatedTask.id ? updatedTask : task)));
-    try {
-        await updateTaskInDb(updatedTask.id, updatedTask);
-    } catch (error) {
-        console.error("Failed to update task:", error);
-        toast({
-            variant: "destructive",
-            title: "Database Error",
-            description: "Could not save your changes. Please try again.",
-        });
-        // Revert UI change if DB update fails
-        const userTasks = await getTasks(user!.uid);
-        setTasks(userTasks);
-    }
   };
 
   const deleteTask = async (taskId: string) => {
-    const originalTasks = tasks;
     setTasks(tasks.filter((task) => task.id !== taskId));
-    try {
-        await deleteTaskInDb(taskId);
-    } catch(error) {
-        console.error("Failed to delete task:", error);
-        toast({
-            variant: "destructive",
-            title: "Database Error",
-            description: "Could not delete the task. Please try again.",
-        });
-        setTasks(originalTasks);
-    }
   };
 
   const handleGenerateSubtasks = async (taskId: string) => {
@@ -148,16 +132,6 @@ export default function TaskManager() {
       setLoadingSubtasks((prev) => ({ ...prev, [taskId]: false }));
     }
   };
-
-  if (!user) {
-    return (
-        <Card className="shadow-lg text-center">
-            <CardContent className="p-10">
-                <p className="text-lg text-muted-foreground">Please log in to manage your tasks.</p>
-            </CardContent>
-        </Card>
-    )
-  }
 
   if (loading) {
      return (

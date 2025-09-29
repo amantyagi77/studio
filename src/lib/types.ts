@@ -24,5 +24,5 @@ export type Task = {
   priority: TaskPriority;
   status: TaskStatus;
   subtasks: Subtask[];
-  userId: string;
+  userId?: string;
 };
