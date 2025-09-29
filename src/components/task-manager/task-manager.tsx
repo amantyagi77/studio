@@ -158,7 +158,7 @@ export default function TaskManager() {
             <Input
               placeholder="e.g., Plan a trip to Japan"
               value={newTaskTitle}
-              onChange={(e) => setNewTaskTitle(e.g.target.value)}
+              onChange={(e) => setNewTaskTitle(e.target.value)}
               className="flex-grow text-base"
             />
             <Popover>
