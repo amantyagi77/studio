@@ -91,7 +91,10 @@ export function TaskCard({
         />
         <div className="flex-1 space-y-1">
           <CardTitle className="text-base font-semibold">{task.title}</CardTitle>
-          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+          {task.description && (
+            <p className="text-sm text-muted-foreground">{task.description}</p>
+          )}
+          <div className="flex items-center gap-4 text-sm text-muted-foreground pt-1">
             <div className="flex items-center gap-1">
               <Calendar className="h-4 w-4" />
               <span>{format(task.deadline, "MMM d")}</span>

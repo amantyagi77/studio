@@ -18,6 +18,7 @@ import { TaskCard } from "./task-card";
 import { generateSubtasks } from "@/ai/flows/smart-subtask-generation";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { Textarea } from "@/components/ui/textarea";
 
 const columns: { title: TaskStatus; id: TaskStatus }[] = [
   { title: TaskStatus.ToDo, id: TaskStatus.ToDo },
@@ -29,6 +30,7 @@ const initialTasks: Task[] = [
     {
       id: "task-1",
       title: "Plan a trip to Japan",
+      description: "Book flights, hotels, and plan itinerary for a 2-week trip.",
       deadline: new Date(new Date().setDate(new Date().getDate() + 30)),
       priority: TaskPriority.High,
       status: TaskStatus.ToDo,
@@ -37,6 +39,7 @@ const initialTasks: Task[] = [
     {
         id: "task-2",
         title: "Write a novel",
+        description: "Finish the first draft of the sci-fi novel.",
         deadline: new Date(new Date().setDate(new Date().getDate() + 365)),
         priority: TaskPriority.Medium,
         status: TaskStatus.ToDo,
@@ -48,6 +51,7 @@ const initialTasks: Task[] = [
     {
         id: "task-3",
         title: "Complete the weekly report",
+        description: "Compile sales and marketing data for the weekly executive meeting.",
         deadline: new Date(new Date().setDate(new Date().getDate() + 2)),
         priority: TaskPriority.High,
         status: TaskStatus.InProgress,
@@ -56,6 +60,7 @@ const initialTasks: Task[] = [
      {
         id: "task-4",
         title: "Grocery shopping",
+        description: "Buy groceries for the week.",
         deadline: new Date(new Date().setDate(new Date().getDate() + 1)),
         priority: TaskPriority.Low,
         status: TaskStatus.Done,
@@ -70,6 +75,7 @@ export default function TaskManager() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTaskDescription, setNewTaskDescription] = useState("");
   const [newTaskDeadline, setNewTaskDeadline] = useState<Date | undefined>(
     new Date()
   );
@@ -88,6 +94,7 @@ export default function TaskManager() {
     const newTask: Task = {
       id: `task-${Date.now()}`,
       title: newTaskTitle,
+      description: newTaskDescription,
       deadline: newTaskDeadline,
       priority: TaskPriority.Medium,
       status: TaskStatus.ToDo,
@@ -96,6 +103,7 @@ export default function TaskManager() {
 
     setTasks([newTask, ...tasks]);
     setNewTaskTitle("");
+    setNewTaskDescription("");
     setNewTaskDeadline(new Date());
   };
 
@@ -145,14 +153,13 @@ export default function TaskManager() {
   return (
     <div className="space-y-8">
       <Card className="shadow-lg">
-        <CardContent className="p-4 md:p-6">
+        <CardContent className="p-4 md:p-6 space-y-4">
           <div className="flex flex-col gap-4 md:flex-row">
             <Input
               placeholder="e.g., Plan a trip to Japan"
               value={newTaskTitle}
-              onChange={(e) => setNewTaskTitle(e.target.value)}
+              onChange={(e) => setNewTaskTitle(e.g.target.value)}
               className="flex-grow text-base"
-              onKeyDown={(e) => e.key === "Enter" && handleAddTask()}
             />
             <Popover>
               <PopoverTrigger asChild>
@@ -180,10 +187,16 @@ export default function TaskManager() {
                 />
               </PopoverContent>
             </Popover>
-            <Button onClick={handleAddTask} className="w-full md:w-auto">
+          </div>
+          <Textarea
+            placeholder="Add a more detailed description..."
+            value={newTaskDescription}
+            onChange={(e) => setNewTaskDescription(e.target.value)}
+            className="text-base"
+          />
+           <Button onClick={handleAddTask} className="w-full">
               <Plus className="mr-2" /> Add Task
             </Button>
-          </div>
         </CardContent>
       </Card>
 
