@@ -11,7 +11,7 @@ export enum TaskPriority {
 }
 
 export enum TaskStatus {
-  Backlog = "Backlog",
+  ToDo = "To Do",
   InProgress = "In Progress",
   Done = "Done",
 }
@@ -19,8 +19,10 @@ export enum TaskStatus {
 export type Task = {
   id: string;
   title: string;
+  description?: string;
   deadline: Date;
   priority: TaskPriority;
   status: TaskStatus;
   subtasks: Subtask[];
+  userId: string;
 };

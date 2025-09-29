@@ -1,7 +1,8 @@
+// src/components/task-manager/task-manager.tsx
 "use client";
 
-import { useState } from "react";
-import { Plus, Calendar as CalendarIcon } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Plus, Calendar as CalendarIcon, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,62 +18,19 @@ import { TaskCard } from "./task-card";
 import { generateSubtasks } from "@/ai/flows/smart-subtask-generation";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-
-const initialTasks: Task[] = [
-  {
-    id: "task-1",
-    title: "Launch new marketing campaign for Q3",
-    deadline: new Date(new Date().setDate(new Date().getDate() + 14)),
-    priority: TaskPriority.High,
-    status: TaskStatus.InProgress,
-    subtasks: [
-      { id: "sub-1-1", title: "Define campaign goals and KPIs", completed: true },
-      { id: "sub-1-2", title: "Develop creative assets (images, videos)", completed: true },
-      { id: "sub-1-3", title: "Write ad copy and social media posts", completed: false },
-      { id: "sub-1-4", title: "Setup and configure ad platforms", completed: false },
-    ],
-  },
-  {
-    id: "task-2",
-    title: "Develop user authentication feature",
-    deadline: new Date(new Date().setDate(new Date().getDate() + 21)),
-    priority: TaskPriority.High,
-    status: TaskStatus.Backlog,
-    subtasks: [],
-  },
-  {
-    id: "task-3",
-    title: "Organize company offsite event",
-    deadline: new Date(new Date().setDate(new Date().getDate() + 30)),
-    priority: TaskPriority.Medium,
-    status: TaskStatus.Backlog,
-    subtasks: [
-      { id: "sub-3-1", title: "Finalize budget and get approval", completed: true },
-      { id: "sub-3-2", title: "Scout and book venue", completed: false },
-    ],
-  },
-  {
-    id: "task-4",
-    title: "Update privacy policy documentation",
-    deadline: new Date(new Date().setDate(new Date().getDate() + 5)),
-    priority: TaskPriority.Low,
-    status: TaskStatus.Done,
-    subtasks: [
-      { id: "sub-4-1", title: "Review new GDPR guidelines", completed: true },
-      { id: "sub-4-2", title: "Draft changes with legal team", completed: true },
-      { id: "sub-4-3", title: "Publish updated policy on website", completed: true },
-    ],
-  },
-];
+import { useAuth } from "../auth-provider";
+import { addTask, getTasks, updateTask as updateTaskInDb, deleteTask as deleteTaskInDb } from "@/lib/firebase/firestore";
 
 const columns: { title: TaskStatus; id: TaskStatus }[] = [
-  { title: TaskStatus.Backlog, id: TaskStatus.Backlog },
+  { title: TaskStatus.ToDo, id: TaskStatus.ToDo },
   { title: TaskStatus.InProgress, id: TaskStatus.InProgress },
   { title: TaskStatus.Done, id: TaskStatus.Done },
 ];
 
-export default function TaskManagerDemo() {
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+export default function TaskManager() {
+  const { user } = useAuth();
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [loading, setLoading] = useState(true);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDeadline, setNewTaskDeadline] = useState<Date | undefined>(
     new Date()
@@ -80,27 +38,88 @@ export default function TaskManagerDemo() {
   const [loadingSubtasks, setLoadingSubtasks] = useState<{ [key: string]: boolean }>({});
   const { toast } = useToast();
 
-  const handleAddTask = () => {
-    if (!newTaskTitle.trim() || !newTaskDeadline) return;
+  useEffect(() => {
+    if (user) {
+      setLoading(true);
+      getTasks(user.uid)
+        .then((userTasks) => {
+          setTasks(userTasks);
+          setLoading(false);
+        })
+        .catch(error => {
+          console.error("Error fetching tasks:", error);
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Could not fetch tasks.",
+          });
+          setLoading(false);
+        });
+    } else {
+      setTasks([]);
+      setLoading(false);
+    }
+  }, [user, toast]);
 
-    const newTask: Task = {
-      id: `task-${Date.now()}`,
+  const handleAddTask = async () => {
+    if (!newTaskTitle.trim() || !newTaskDeadline || !user) return;
+
+    const newTaskData: Omit<Task, 'id'> = {
       title: newTaskTitle,
       deadline: newTaskDeadline,
       priority: TaskPriority.Medium,
-      status: TaskStatus.Backlog,
+      status: TaskStatus.ToDo,
       subtasks: [],
+      userId: user.uid,
     };
-    setTasks([newTask, ...tasks]);
-    setNewTaskTitle("");
+
+    try {
+      const newTaskId = await addTask(newTaskData);
+      const newTaskWithId: Task = { ...newTaskData, id: newTaskId };
+      setTasks([newTaskWithId, ...tasks]);
+      setNewTaskTitle("");
+      setNewTaskDeadline(new Date());
+    } catch(error) {
+       console.error("Failed to add task:", error);
+       toast({
+         variant: "destructive",
+         title: "Database Error",
+         description: "Could not save the task. Please try again.",
+       });
+    }
   };
 
-  const updateTask = (updatedTask: Task) => {
+  const updateTask = async (updatedTask: Task) => {
     setTasks(tasks.map((task) => (task.id === updatedTask.id ? updatedTask : task)));
+    try {
+        await updateTaskInDb(updatedTask.id, updatedTask);
+    } catch (error) {
+        console.error("Failed to update task:", error);
+        toast({
+            variant: "destructive",
+            title: "Database Error",
+            description: "Could not save your changes. Please try again.",
+        });
+        // Revert UI change if DB update fails
+        const userTasks = await getTasks(user!.uid);
+        setTasks(userTasks);
+    }
   };
 
-  const deleteTask = (taskId: string) => {
+  const deleteTask = async (taskId: string) => {
+    const originalTasks = tasks;
     setTasks(tasks.filter((task) => task.id !== taskId));
+    try {
+        await deleteTaskInDb(taskId);
+    } catch(error) {
+        console.error("Failed to delete task:", error);
+        toast({
+            variant: "destructive",
+            title: "Database Error",
+            description: "Could not delete the task. Please try again.",
+        });
+        setTasks(originalTasks);
+    }
   };
 
   const handleGenerateSubtasks = async (taskId: string) => {
@@ -117,7 +136,7 @@ export default function TaskManagerDemo() {
         completed: false,
       }));
 
-      updateTask({ ...task, subtasks: newSubtasks });
+      await updateTask({ ...task, subtasks: [...task.subtasks, ...newSubtasks] });
     } catch (error) {
       console.error("Failed to generate subtasks:", error);
       toast({
@@ -125,13 +144,28 @@ export default function TaskManagerDemo() {
         title: "AI Error",
         description: "Could not generate sub-tasks. Please try again.",
       });
-      // Revert subtasks to original state if AI fails
-      const originalTask = initialTasks.find(t => t.id === taskId) ?? task;
-      updateTask({ ...task, subtasks: originalTask.subtasks });
     } finally {
       setLoadingSubtasks((prev) => ({ ...prev, [taskId]: false }));
     }
   };
+
+  if (!user) {
+    return (
+        <Card className="shadow-lg text-center">
+            <CardContent className="p-10">
+                <p className="text-lg text-muted-foreground">Please log in to manage your tasks.</p>
+            </CardContent>
+        </Card>
+    )
+  }
+
+  if (loading) {
+     return (
+        <div className="flex justify-center items-center p-10">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+     );
+  }
 
   return (
     <div className="space-y-8">
